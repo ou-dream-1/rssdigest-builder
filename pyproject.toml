@@ -1,0 +1,6 @@
+[project]
+name = "rssdigest-builder"
+version = "0.1.0"
+description = "Build a compact Markdown digest from RSS and Atom feeds."
+requires-python = ">=3.10"
+authors = [{ name = "ou-dream-1" }]
