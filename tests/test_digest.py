@@ -72,6 +72,14 @@ class WindowTest(unittest.TestCase):
     def test_days(self):
         self.assertEqual(digest_mod.parse_window("7d"), timedelta(days=7))
 
+    def test_rejects_unknown_unit(self):
+        with self.assertRaises(ValueError):
+            digest_mod.parse_window("3w")
+
+    def test_rejects_missing_number(self):
+        with self.assertRaises(ValueError):
+            digest_mod.parse_window("h")
+
 
 def make_entry(slug: str, hours_ago: int, now: datetime) -> Entry:
     return Entry(
@@ -105,6 +113,11 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(result.duplicates, 1)
         self.assertEqual(result.feed_count, 1)
 
+    def test_limit_keeps_newest(self):
+        entries = [make_entry(f"item-{n}", n, self.now) for n in range(1, 6)]
+        result = digest_mod.build(entries, timedelta(hours=24), limit=2, now=self.now)
+        self.assertEqual([entry.title for entry in result.entries], ["item-1", "item-2"])
+
     def test_markdown_grouping(self):
         result = digest_mod.build([make_entry("only", 1, self.now)], timedelta(hours=24), now=self.now)
         text = digest_mod.render_markdown(result)
@@ -114,3 +127,10 @@ class BuildTest(unittest.TestCase):
     def test_empty_digest_message(self):
         result = digest_mod.build([], timedelta(hours=24), now=self.now)
         self.assertIn("No entries matched", digest_mod.render_markdown(result))
+
+    def test_webhook_payload_counts(self):
+        result = digest_mod.build([make_entry("only", 1, self.now)], timedelta(hours=24), now=self.now)
+        payload = digest_mod.webhook_payload(result)
+        self.assertEqual(payload["kind"], "rss_digest")
+        self.assertEqual(payload["counts"]["entries"], 1)
+        self.assertEqual(payload["counts"]["duplicates"], 0)
